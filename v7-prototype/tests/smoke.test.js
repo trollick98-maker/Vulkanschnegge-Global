@@ -7,10 +7,18 @@ const root=path.join(__dirname,'..');
 const read=name=>fs.readFileSync(path.join(root,name),'utf8');
 const files=['js/config.js','js/assets.js','js/profile.js','js/upgrades.js','js/audio.js','js/online-board.js','js/input.js','js/runner.js','js/combat.js','js/render.js','js/main.js'];
 
-test('all scripts are present and parse, legacy 6.4 unaffected',()=>{
+function discoverScripts(dir){
+  return fs.readdirSync(path.join(root,dir),{withFileTypes:true}).flatMap(entry=>{
+    const name=dir+'/'+entry.name;
+    return entry.isDirectory()?discoverScripts(name):entry.isFile()&&name.endsWith('.js')?[name]:[];
+  });
+}
+
+test('required scripts are loaded and all JavaScript modules parse',()=>{
   const html=read('index.html');
   assert.ok(!html.includes('firebase'));
-  for(const file of files){assert.ok(html.includes(`src="${file}"`));assert.doesNotThrow(()=>new vm.Script(read(file),{filename:file}));}
+  for(const file of files)assert.ok(html.includes(`src="${file}"`),`Missing script: ${file}`);
+  for(const file of discoverScripts('js'))assert.doesNotThrow(()=>new vm.Script(read(file),{filename:file}));
 });
 
 function logic(){
